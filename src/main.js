@@ -330,11 +330,22 @@ async function submitAuth(event, register) {
   submit.disabled = true;
   submit.textContent = register ? "Creating…" : "Signing in…";
   try {
-    const data = await request(register ? "/api/users" : "/api/login", {
+    const credentials = { email, password };
+    let data = await request(register ? "/api/users" : "/api/login", {
       method: "POST",
       auth: false,
-      body: { email, password },
+      body: credentials,
     });
+    if (register && (!data?.token || !data?.refresh_token)) {
+      data = await request("/api/login", {
+        method: "POST",
+        auth: false,
+        body: credentials,
+      });
+    }
+    if (!data?.id || !data?.token || !data?.refresh_token) {
+      throw new Error("The API did not return a complete login session.");
+    }
     state.session = {
       token: data.token,
       refreshToken: data.refresh_token,
@@ -421,7 +432,7 @@ async function logout() {
       await request("/api/revoke", {
         method: "POST",
         auth: false,
-        body: { refresh_token: session.refreshToken },
+        bearerToken: session.refreshToken,
       });
     } catch (error) {
       showNotice(`Signed out locally; the refresh token could not be revoked: ${error.message}`);

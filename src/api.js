@@ -43,8 +43,7 @@ async function refreshAccessToken() {
 
   const response = await fetch(endpoint("/api/refresh"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: session.refreshToken }),
+    headers: { Authorization: `Bearer ${session.refreshToken}` },
   });
   if (!response.ok) {
     saveSession(null);
@@ -57,12 +56,19 @@ async function refreshAccessToken() {
   return updated.token;
 }
 
-export async function request(path, { method = "GET", body, auth = true, retry = true } = {}) {
+export async function request(
+  path,
+  { method = "GET", body, auth = true, retry = true, bearerToken } = {},
+) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const session = readSession();
-  if (auth && session?.token) headers.Authorization = `Bearer ${session.token}`;
+  if (bearerToken) {
+    headers.Authorization = `Bearer ${bearerToken}`;
+  } else if (auth && session?.token) {
+    headers.Authorization = `Bearer ${session.token}`;
+  }
 
   const options = { method, headers };
   if (body !== undefined) options.body = JSON.stringify(body);
